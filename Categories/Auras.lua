@@ -11,6 +11,8 @@ local UnitIsFriend, UnitClass, UnitPowerType =
 
 local GetAuraDataByIndex = C_UnitAuras.GetAuraDataByIndex
 local GetAuraDataBySpellName = C_UnitAuras.GetAuraDataBySpellName
+-- GetAuraDataByIndex throws while auras are secret (e.g. in combat).
+local ShouldAurasBeSecret = C_Secrets and C_Secrets.ShouldAurasBeSecret or function() return false end
 
 -- GetSpellInfo removed in WoW 11.0
 local GetSpellName = C_Spell and C_Spell.GetSpellName or GetSpellInfo
@@ -27,7 +29,17 @@ local currentAuras, currentDebuffTypes, currentAuraTimes, currentNumDebuffs
 
 local wow_800 = select(4, GetBuildInfo()) >= 80000
 
+local auraQueue
+local emptyList = {}
+
 local mt = {__index=function(self, unit)
+	if ShouldAurasBeSecret() then
+		-- Not cached, so the unit is scanned once auras are readable again.
+		if auraQueue then
+			auraQueue[unit] = true
+		end
+		return self == currentNumDebuffs and 0 or emptyList
+	end
 	local auras = newList()
 	local debuffTypes = newList()
 	local auraTimes = newList()
@@ -98,7 +110,6 @@ currentAuraTimes = setmetatable({}, mt)
 currentNumDebuffs = setmetatable({}, mt)
 mt = nil
 
-local auraQueue
 DogTag:AddEventHandler("Unit", "EventRequested", function(_, event)
 	if event ~= "Aura" or auraQueue then return end
 	auraQueue = {}
@@ -119,7 +130,8 @@ DogTag:AddEventHandler("Unit", "EventRequested", function(_, event)
 					end
 				end
 			end
-			for unit in pairs(auraQueue) do
+			-- Leave the queue intact until auras are readable.
+			for unit in pairs(ShouldAurasBeSecret() and emptyList or auraQueue) do
 				auraQueue[unit] = nil
 				local t = newList()
 				local u = newList()
