@@ -21,6 +21,7 @@ local SPELL_POWER_MAELSTROM, SPELL_POWER_INSANITY, SPELL_POWER_FURY, SPELL_POWER
 DogTag_Unit_funcs[#DogTag_Unit_funcs+1] = function(DogTag_Unit, DogTag)
 
 local L = DogTag_Unit.L
+local issecretvalue = DogTag.issecretvalue
 
 local wow_700 = select(4, GetBuildInfo()) >= 70000
 
@@ -472,8 +473,12 @@ if GetRuneCooldown then
 	local GetRuneCooldown = GetRuneCooldown
 	DogTag:AddTag("Unit", "RunesAvailable", {
 		code = function(unit)
+			local maxRunes = UnitPowerMax(unit, SPELL_POWER_RUNES)
+			if issecretvalue(maxRunes) then
+				return nil
+			end
 			local numAvailable = 0
-			for i = 1, UnitPowerMax(unit, SPELL_POWER_RUNES) do
+			for i = 1, maxRunes do
 				local _, _, available = GetRuneCooldown(i)
 				if available then
 					numAvailable = numAvailable + 1
